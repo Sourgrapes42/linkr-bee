@@ -1,0 +1,22 @@
+[Unit]
+Description=Linkr Bee web terminal (static files)
+After=network.target
+
+[Service]
+# Clone the repo to /opt/linkr-bee (or edit the path), then:
+#   useradd --system --home /opt/linkr-bee --shell /usr/sbin/nologin linkr
+#   cp deploy/web/linkr-bee-web.service /etc/systemd/system/
+#   systemctl enable --now linkr-bee-web
+ExecStart=/usr/bin/python3 /opt/linkr-bee/deploy/web/serve_web.py --bind 0.0.0.0 --port 8765
+Restart=on-failure
+RestartSec=2
+User=linkr
+Group=linkr
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/linkr-bee
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,32 @@
+# Full-featured variant: HTTPS for Web Bluetooth, plus a WebSocket proxy that
+# lets the page reach the Bee through wss:// even though the Bee itself only
+# speaks plain ws://. In the terminal's LAN host field enter:
+#
+#     wss://<this-host>:8443/ws
+#
+# Mount this file at /etc/nginx/conf.d/default.conf and the certificate pair
+# at /etc/nginx/certs/ (see README.md). Trust the certificate's CA in every
+# browser that needs Web Bluetooth.
+server {
+    listen 8443 ssl;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/certs/linkr-bee-web.crt;
+    ssl_certificate_key /etc/nginx/certs/linkr-bee-web.key;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location /ws {
+        # The Bee's LAN address; its build-time or @s? token still gates access.
+        proxy_pass http://10.99.0.199/ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}
+

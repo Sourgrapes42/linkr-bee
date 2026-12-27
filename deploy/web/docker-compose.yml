@@ -1,0 +1,12 @@
+services:
+  linkr-bee-web:
+    build:
+      context: ../..
+      dockerfile: deploy/web/Dockerfile
+    image: linkr-bee-web:local
+    container_name: linkr-bee-web
+    restart: unless-stopped
+    ports:
+      # Host port 8765 -> container 80. Open http://<this-host>:8765/.
+      - "8765:80"
+

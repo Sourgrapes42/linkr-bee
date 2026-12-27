@@ -14,6 +14,8 @@ and the individual platform guides.
    Bee RX is GPIO20 and Bee TX is GPIO21.
 2. Open the client. For the Web terminal, run `tools/serve_web.sh` from the repository
    root and visit `http://127.0.0.1:8765/` in Chrome/Chromium.
+   To host the page on another LAN machine as a long-running service (Docker or
+   systemd, optional HTTPS with a `wss://` proxy), see [deploy/web/README.md](../deploy/web/README.md).
 3. For a new host on a board with pairing authorization enabled (C3/C5), press
    **GPIO1** and select **Connect** within 30 seconds, then accept the operating
    system's pairing prompt. The press opens a 30 s authorization window

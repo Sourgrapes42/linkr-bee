@@ -12,6 +12,8 @@
    并共地。C3 Super Mini 的 Bee RX 为 GPIO20，Bee TX 为 GPIO21。
 2. 打开客户端。Web 端在仓库根目录运行 `tools/serve_web.sh`，再用 Chrome / Chromium
    访问 `http://127.0.0.1:8765/`。
+   要把页面部署到局域网其他机器作为常驻服务（Docker / systemd，可选 HTTPS +
+   `wss://` 代理），见 [deploy/web/README.md](../deploy/web/README.md)。
 3. 启用配对授权的板型（C3/C5）在新主机首次连接前按一下 **GPIO1**，并在 30 秒内
    点击 **连接**、接受系统配对提示。这个授权窗口由
    `CONFIG_LINKR_BLE_BRIDGE_PAIRING_GRACE_MS` 控制（默认 30 秒），不需要一直按住；
