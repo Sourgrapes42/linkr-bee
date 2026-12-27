@@ -62,11 +62,11 @@
 
 /* Drop the devkitc defaults: GPIO1 becomes the bridge RX, and GPIO0 sits next
  * to it on the header, so neither can stay a key input. */
-&linkr_pairing_keys {
+&{/linkr_pairing_keys} {
 	status = "disabled";
 };
 
-&linkr_factory_reset_keys {
+&{/linkr_factory_reset_keys} {
 	status = "disabled";
 };
 
