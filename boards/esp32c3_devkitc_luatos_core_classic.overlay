@@ -1,0 +1,102 @@
+/*
+ * Luatos CORE ESP32-C3 core board, "classic" revision (合宙 CORE ESP32-C3
+ * 经典款): ESP32-C3 + 4 MB external SPI flash + CH343 USB-to-UART bridge.
+ * https://wiki-zh.luatos.org/chips/esp32c3/board.html
+ *
+ * The CH343 is wired to UART0 (U0_RX = GPIO20, U0_TX = GPIO21), and UART0 is
+ * what the esp32c3_devkitc overlays use as the bridge port, so the stock image
+ * puts the CH343 transmitter on the same pin as the target's TX line. This
+ * overlay moves the bridge to UART1 on the header pins the silkscreen labels
+ * UART1, and keeps UART0 as the console so the CH343 COM port shows the log:
+ *
+ *   IO00  / GPIO0   UART1 TX   bridge TX -> target RX
+ *   IO01  / GPIO1   UART1 RX   bridge RX <- target TX
+ *   IO03  / GPIO3   factory reset: short to GND for two seconds during boot.
+ *                    GPIO2, GPIO8 and GPIO9 are the C3 strapping pins, so the
+ *                    jumper lives on GPIO3 instead.
+ *   BOOT  / GPIO9   pairing key: press once, then pair within 30 s. GPIO9 is
+ *                    the ROM download strap, so never hold it while resetting.
+ *   D4    / GPIO12  activity LED, active high. The board runs its flash in
+ *                    DIO mode, which leaves GPIO12/GPIO13 free for the LEDs.
+ *
+ * Build:
+ *   west build -b esp32c3_devkitc . -- \
+ *     -DEXTRA_DTC_OVERLAY_FILE=boards/esp32c3_devkitc_luatos_core_classic.overlay
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/pinctrl/esp32c3-pinctrl.h>
+
+/ {
+	chosen {
+		zephyr,linkr-ble-uart = &uart1;
+		/* Console on UART0 reaches the host through the CH343. */
+		zephyr,console = &uart0;
+		zephyr,shell-uart = &uart0;
+	};
+
+	aliases {
+		/* The board's only key is BOOT on GPIO9 (the devkitc SW1 node). */
+		linkr-pairing = &user_button1;
+		linkr-factory-reset = &luatos_factory_reset;
+		led0 = &luatos_led_d4;
+	};
+
+	gpio_keys {
+		luatos_factory_reset: button_factory_reset {
+			label = "IO03 factory reset";
+			gpios = <&gpio0 3 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>;
+		};
+	};
+
+	leds {
+		compatible = "gpio-leds";
+
+		luatos_led_d4: led_0 {
+			gpios = <&gpio0 12 GPIO_ACTIVE_HIGH>;
+			label = "D4 (GPIO12)";
+		};
+	};
+};
+
+/* Drop the devkitc defaults: GPIO1 becomes the bridge RX, and GPIO0 sits next
+ * to it on the header, so neither can stay a key input. */
+&linkr_pairing_keys {
+	status = "disabled";
+};
+
+&linkr_factory_reset_keys {
+	status = "disabled";
+};
+
+&pinctrl {
+	uart1_default: uart1_default {
+		group1 {
+			pinmux = <UART1_TX_GPIO0>;
+			output-high;
+		};
+
+		group2 {
+			pinmux = <UART1_RX_GPIO1>;
+			bias-pull-up;
+		};
+	};
+};
+
+&uart1 {
+	status = "okay";
+	current-speed = <115200>;
+	pinctrl-0 = <&uart1_default>;
+	pinctrl-names = "default";
+};
+
+/* The board's I2C0 (SDA GPIO1 / SCL GPIO3) and SPI2 (GPIO2/6/7/10) pinmux
+ * would collide with the bridge RX and the factory-reset input. */
+&i2c0 {
+	status = "disabled";
+};
+
+&spi2 {
+	status = "disabled";
+};

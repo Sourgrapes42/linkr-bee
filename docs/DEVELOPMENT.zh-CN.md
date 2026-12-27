@@ -231,6 +231,14 @@ ESP32-C3 DevKitC：
 west build -b esp32c3_devkitc .
 ```
 
+合宙 CORE ESP32-C3 经典款（CH343 占用 UART0，桥接串口改走 UART1 的 IO00/IO01，
+引脚见[硬件需求](HARDWARE.md#合宙-core-esp32-c3-经典款ch343-接-uart0)）：
+
+```sh
+west build -b esp32c3_devkitc . -- \
+  -DEXTRA_DTC_OVERLAY_FILE=boards/esp32c3_devkitc_luatos_core_classic.overlay
+```
+
 ESP32-C3 Super Mini：
 
 ```sh

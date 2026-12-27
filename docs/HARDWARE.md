@@ -119,10 +119,34 @@ ESP32-C5 DevKitC 差异：
 
 - **esp32c3_supermini**（主目标，已验证）
 - esp32c3_devkitm / esp32c3_devkitc（overlay 已提供，引脚同上）
+- **合宙 CORE ESP32-C3 经典款**（CH343 接 UART0；用 `esp32c3_devkitc` 加
+  `boards/esp32c3_devkitc_luatos_core_classic.overlay`，桥接串口改走 UART1，见下方小节）
 - **linkr_bee_x1_0**（自研 Linkr Bee X1.0 / MV013 板，板级定义在
   `boards/radxa/linkr_bee_x1_0`，见下方小节）
 - esp32c5_devkitc/esp32c5/hpcore（UART1 GPIO11/12，USB Serial/JTAG console，GPIO28 恢复出厂）
 - **esp32_devkitc/esp32/procpu**（ESP32-WROOM-32，Xtensa 双核，已验证）
+
+### 合宙 CORE ESP32-C3 经典款（CH343 接 UART0）
+
+合宙 CORE ESP32-C3 核心板有两个版本：**简约款** USB 直连 GPIO18/19，与 DevKitC
+完全一致，直接刷 `esp32c3-devkitc` 镜像；**经典款** 带 CH343 USB 转 TTL，接在
+UART0（GPIO20/21）上，正好是 C3 overlay 默认的桥接串口。经典款要用
+`boards/esp32c3_devkitc_luatos_core_classic.overlay` 把桥接串口挪到 UART1，
+UART0 留作 console，日志从 CH343 串口（115200）查看。CI 产物名为
+`linkr-bee-esp32c3-luatos-core-classic.bin`。
+
+| 功能 | GPIO | 板上位置 | 说明 |
+|------|------|----------|------|
+| 桥接 UART1 RX | 1 | IO01（丝印 UART1_RX） | 接目标 TX |
+| 桥接 UART1 TX | 0 | IO00（丝印 UART1_TX） | 接目标 RX |
+| Console UART0 | 21 / 20 | U0_TX / U0_RX → CH343 | 固件与 ROM 日志，115200 |
+| 活动 LED | 12 | D4，高电平点亮 | UART 收发时闪烁 |
+| 配对键 | 9 | BOOT 按键 | 按一下打开 30 秒授权窗口；复位时不要按住（strapping） |
+| 恢复出厂 | 3 | IO03 跳线接 GND ≥ 2 秒 | GPIO2/8/9 是 strapping 脚，故用 GPIO3 |
+
+板载 Flash 为 DIO 模式（IO12/13 未接 Flash），Zephyr 镜像头固定写 DIO，无需改动。
+刷机走 CH343 需安装其驱动；不装驱动时 CDC 速率过低会导致下载失败，或把波特率
+降到 115200。
 
 ### ESP32-WROOM-32 (Xtensa) 差异
 

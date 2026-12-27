@@ -247,6 +247,15 @@ jobs:
             toolchain: riscv64-zephyr-elf
             flash_address: "0x0"
             factory_reset: GPIO0 to GND for two seconds during boot
+          - name: Luatos CORE ESP32-C3 (classic, CH343 on UART0)
+            board: esp32c3_devkitc
+            slug: esp32c3-luatos-core-classic
+            chip: esp32c3
+            toolchain: riscv64-zephyr-elf
+            flash_address: "0x0"
+            factory_reset: IO03 (GPIO3) to GND for two seconds during boot
+            overlay: boards/esp32c3_devkitc_luatos_core_classic.overlay
+            expect_bridge_uart: "&uart1"
           - name: Linkr Bee X1.0 (MV013)
             board: linkr_bee_x1_0
             slug: linkr-bee-x1-0
@@ -317,8 +326,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # A variant fragment layers an extra conf/overlay on a stock board;
+          # every other matrix entry builds the board as is.
+          extra_args=()
+          if [ -n "${{ matrix.conf }}" ]; then
+            extra_args+=("-DEXTRA_CONF_FILE=${GITHUB_WORKSPACE}/app/${{ matrix.conf }}")
+          fi
+          if [ -n "${{ matrix.overlay }}" ]; then
+            extra_args+=("-DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/app/${{ matrix.overlay }}")
+          fi
           west build -p always -b "${{ matrix.board }}" \
-            -d "${GITHUB_WORKSPACE}/app/build" "${GITHUB_WORKSPACE}/app"
+            -d "${GITHUB_WORKSPACE}/app/build" "${GITHUB_WORKSPACE}/app" \
+            ${extra_args[@]+"${extra_args[@]}"}
 
       - name: Verify default feature set
         shell: bash
@@ -413,6 +432,12 @@ jobs:
             grep -qx 'CONFIG_ESP_WIFI_HEAP_SYSTEM=y' "${config}"
             grep -qx '# CONFIG_ESP_WIFI_HEAP_SPIRAM is not set' "${config}"
             grep -qx '# CONFIG_ESP32_WIFI_NET_ALLOC_SPIRAM is not set' "${config}"
+          fi
+          # A variant fragment may relocate the bridge UART; prove the chosen
+          # node points at the controller the fragment selected.
+          if [ -n "${{ matrix.expect_bridge_uart }}" ]; then
+            grep -Fq "zephyr,linkr-ble-uart = ${{ matrix.expect_bridge_uart }};" \
+              "${GITHUB_WORKSPACE}/app/build/zephyr/zephyr.dts"
           fi
 
       - name: Package firmware
