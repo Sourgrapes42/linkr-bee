@@ -39,7 +39,9 @@ LOG_MODULE_REGISTER(linkr_ble_mgmt, LOG_LEVEL_INF);
 	 (IS_ENABLED(CONFIG_LINKR_BLE_BRIDGE_WEBDAV) ?                          \
 		LINKR_MGMT_CAP_WEBDAV : 0) |                                    \
 	 (IS_ENABLED(CONFIG_LINKR_BLE_BRIDGE_WS_BRIDGE) ?                       \
-		LINKR_MGMT_CAP_WEBSOCKET : 0))
+		LINKR_MGMT_CAP_WEBSOCKET : 0) |                                      \
+	 (IS_ENABLED(CONFIG_LINKR_BLE_BRIDGE_USB_HID) ?                         \
+		LINKR_MGMT_CAP_USB_HID : 0))
 
 struct linkr_mgmt_protocol_info {
 	uint8_t major;

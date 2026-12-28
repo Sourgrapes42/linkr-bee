@@ -171,6 +171,18 @@ export function installDemoMode({
   };
 
   function reply(command) {
+    if (command === "@linkr hid?") {
+      return "OK hid ready";
+    }
+    if (command.startsWith("@linkr hid type ")) {
+      return "OK hid typed";
+    }
+    if (command.startsWith("@linkr hid key ")) {
+      return "OK hid key";
+    }
+    if (command === "@linkr hid") {
+      return "OK hid usage: @linkr hid? | @linkr hid type <text> | @linkr hid key <[ctrl|shift|alt|gui+]key>";
+    }
     if (command === "@linkr bonds?") {
       return "OK bonds pending=0 result=0\n" + demo.bonds.map(id => `BOND ${id} self=${id.endsWith("01") ? 1 : 0}`).join("\n");
     }
@@ -440,6 +452,8 @@ export function installDemoMode({
   state.mode = "ble";
   state.mgmtReady = true;
   state.mgmtCapabilities = 1 | 2 | (1 << 4);
+  /* The mock board is an ESP32-S3 variant: it also carries a USB keyboard. */
+  state.mgmtCapabilities |= 1 << 8;
   state.device = { id: DEMO_DEVICE_ID, name: DEMO_DEVICE_NAME };
   state.deviceId = DEMO_DEVICE_ID;
   setConnected(true);

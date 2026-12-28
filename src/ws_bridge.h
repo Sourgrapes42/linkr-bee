@@ -44,6 +44,10 @@ void linkr_ws_feed(const uint8_t *data, size_t len);
  * "@i?" (deliberately excludes it). */
 int linkr_ws_status(char *buf, size_t len);
 int linkr_ws_diagnostics(char *buf, size_t len);
+/* The LAN token for the status display (0 when auth is off); not for logs. */
+size_t linkr_ws_token(char *buf, size_t len);
+/* Number of authenticated WebSocket clients right now. */
+int linkr_ws_clients(void);
 
 #else /* WS bridge compiled out: no-op stubs so main.c stays unchanged. */
 
@@ -54,6 +58,8 @@ static inline int  linkr_ws_set_token(const char *token) { (void)token; return -
 static inline int  linkr_ws_rotate_token(void) { return -ENOTSUP; }
 static inline void linkr_ws_feed(const uint8_t *data, size_t len) { (void)data; (void)len; }
 static inline int  linkr_ws_status(char *buf, size_t len) { return snprintk(buf, len, "ws=disabled"); }
+static inline size_t linkr_ws_token(char *buf, size_t len) { ARG_UNUSED(buf); ARG_UNUSED(len); return 0; }
+static inline int  linkr_ws_clients(void) { return 0; }
 static inline int  linkr_ws_diagnostics(char *buf, size_t len) { return snprintk(buf, len, "state=disabled port=0 clients=0 tx=0 rx=0 dropped=0"); }
 
 #endif

@@ -900,6 +900,66 @@ config LINKR_BLE_BRIDGE_IR_LEARN_TIMEOUT_MS
 	help
 	  Give up when no usable frame was captured within this time.
 
+# Chosen names contain a comma, so they must go through a preprocessor
+# variable before dt_chosen_enabled() sees them as one argument.
+DT_CHOSEN_LINKR_DISPLAY := zephyr,display
+
+menu "USB HID keyboard"
+
+config LINKR_BLE_BRIDGE_USB_HID
+	bool "USB HID keyboard driven by \"@linkr hid\""
+	depends on USB_DEVICE_STACK_NEXT && DT_HAS_ZEPHYR_HID_DEVICE_ENABLED
+	default y
+	help
+	  The ESP32-S3 native USB port enumerates as a boot keyboard. Keystrokes
+	  arrive over the encrypted BLE management channel or the LAN control
+	  channel as "@linkr hid type <text>" and "@linkr hid key <combo>". The
+	  board overlay must enable the usb_otg node and define a zephyr,hid-device
+	  node, and the console must move off the USB Serial/JTAG port because
+	  both peripherals share the same pins.
+
+config LINKR_BLE_BRIDGE_USB_HID_VID
+	hex "USB vendor ID"
+	depends on LINKR_BLE_BRIDGE_USB_HID
+	default 0x2fe3
+	help
+	  Zephyr Project test vendor ID. Use your own VID for a product.
+
+config LINKR_BLE_BRIDGE_USB_HID_PID
+	hex "USB product ID"
+	depends on LINKR_BLE_BRIDGE_USB_HID
+	default 0x1010
+
+config LINKR_BLE_BRIDGE_USB_HID_MAX_POWER
+	int "bMaxPower in 2 mA units"
+	depends on LINKR_BLE_BRIDGE_USB_HID
+	default 250
+	help
+	  250 announces a 500 mA bus-powered device, which covers the board's
+	  WiFi peaks when it is fed from the target computer's USB port.
+
+endmenu
+
+menu "Status display"
+
+config LINKR_BLE_BRIDGE_DISPLAY
+	bool "Monochrome OLED status display"
+	depends on DISPLAY && $(dt_chosen_enabled,$(DT_CHOSEN_LINKR_DISPLAY))
+	default y
+	help
+	  Shows the LAN address, BLE/LAN/HID state and uptime, alternating with a
+	  QR code of the LAN access token. The board overlay must point the
+	  zephyr,display chosen node at the panel. Buffers live in PSRAM when the
+	  SoC has it; the refresh runs on the system workqueue.
+
+config LINKR_BLE_BRIDGE_DISPLAY_PAGE_SECONDS
+	int "Seconds per page when a token is available"
+	depends on LINKR_BLE_BRIDGE_DISPLAY
+	default 6
+	range 2 60
+
+endmenu
+
 endmenu
 
 source "Kconfig.zephyr"

@@ -969,6 +969,16 @@ int linkr_ws_status(char *buf, size_t len)
 			token_len ? token : "none");
 }
 
+size_t linkr_ws_token(char *buf, size_t len)
+{
+	return ws_token_snapshot(buf, len);
+}
+
+int linkr_ws_clients(void)
+{
+	return (int)atomic_get(&active_clients);
+}
+
 int linkr_ws_diagnostics(char *buf, size_t len)
 {
 	uint32_t tx = 0;

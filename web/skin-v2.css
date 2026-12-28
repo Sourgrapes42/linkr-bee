@@ -1149,6 +1149,11 @@ html.settings-drawer-layout .settings-tabs,
 
 @media (max-width: 600px) {
   .terminal-head:has(#serialControlButton:not([hidden])) .term-title { display: none; }
+  /* Same trade on narrow screens when the USB keyboard toggle is present: the
+   * status pill above already names the board, so the title and the zoom
+   * pair make room for the extra tool instead of overlapping it. */
+  .terminal-head:has(#hidKeyboardBtn:not([hidden])) .term-title { display: none; }
+  .terminal-head:has(#hidKeyboardBtn:not([hidden])) :is(#zoomOutBtn, #zoomInBtn) { display: none; }
   .terminal-head:has(#serialControlButton:not([hidden])) .term-tools { width: 100%; }
   .terminal-head:has(#serialControlButton:not([hidden])) :is(#zoomOutBtn, #zoomInBtn) { display: none; }
   .term-tools .serial-control-status { margin-inline-end: auto; }
@@ -1306,6 +1311,14 @@ html.settings-drawer-layout .settings-tabs,
 }
 
 .terminal-card .terminal-key[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* USB keyboard passthrough toggle: the same accent pressed state as the
+ * terminal keys, so "keystrokes are going elsewhere" reads at a glance. */
+.terminal-card .term-tool#hidKeyboardBtn[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);

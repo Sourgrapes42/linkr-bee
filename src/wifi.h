@@ -49,6 +49,9 @@ bool linkr_wifi_is_connected(void);
 
 /* True once the WiFi interface holds a usable IPv4 address. */
 bool linkr_wifi_has_ip(void);
+/* Copies the dotted IPv4 address into buf and returns buf, or NULL while the
+ * interface has no address. */
+const char *linkr_wifi_ip(char *buf, size_t len);
 
 /* One-shot connect / disconnect (RAM only, not persisted). */
 int linkr_wifi_connect(const char *ssid, const char *psk);

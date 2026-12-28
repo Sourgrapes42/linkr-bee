@@ -125,6 +125,8 @@ ESP32-C5 DevKitC 差异：
   `boards/radxa/linkr_bee_x1_0`，见下方小节）
 - esp32c5_devkitc/esp32c5/hpcore（UART1 GPIO11/12，USB Serial/JTAG console，GPIO28 恢复出厂）
 - **esp32_devkitc/esp32/procpu**（ESP32-WROOM-32，Xtensa 双核，已验证）
+- **esp32s3_devkitc/esp32s3/procpu + N16R8 + USB HID/OLED 变体**（DevKitC-1：USB 口做
+  HID 键盘，console 走 UART 口；SH1106 接 GPIO1/GPIO2，见开发指南对应小节）
 
 ### 合宙 CORE ESP32-C3 经典款（CH343 接 UART0）
 

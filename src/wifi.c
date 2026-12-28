@@ -1894,6 +1894,14 @@ static const char *wifi_ip_status(char *buf, size_t len)
     return buf;
 }
 
+const char *linkr_wifi_ip(char *buf, size_t len)
+{
+    const char *status = wifi_ip_status(buf, len);
+
+    /* wifi_ip_status() returns a placeholder word until an address exists. */
+    return strchr(status, '.') ? status : NULL;
+}
+
 int linkr_wifi_status(char *buf, size_t len)
 {
     char ip[NET_IPV4_ADDR_LEN];

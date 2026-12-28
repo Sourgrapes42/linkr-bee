@@ -62,6 +62,9 @@ target_sources(app PRIVATE
   src/linkr_ws2812.c
 )
 target_sources_ifdef(CONFIG_LINKR_BLE_BRIDGE_WATCHDOG app PRIVATE src/watchdog.c)
+target_sources_ifdef(CONFIG_LINKR_BLE_BRIDGE_USB_HID app PRIVATE src/linkr_hid.c)
+target_sources_ifdef(CONFIG_LINKR_BLE_BRIDGE_DISPLAY app PRIVATE src/linkr_display.c
+  src/qrcodegen/qrcodegen.c)
 
 # HTTP service resources live in named iterable sections (WebSocket bridge).
 zephyr_linker_sources(SECTIONS sections-rom.ld)

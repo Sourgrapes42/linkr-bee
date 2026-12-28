@@ -148,6 +148,33 @@ west build -p always -b esp32s3_devkitc/esp32s3/procpu linkr-bee -- \
     -DEXTRA_DTC_OVERLAY_FILE=boards/esp32s3_devkitc_esp32s3_procpu_n16r8.overlay
 ```
 
+### N16R8 + USB HID 键盘 + SH1106 OLED（DevKitC-1）
+
+`boards/esp32s3_devkitc_esp32s3_procpu_hidoled.{conf,overlay}` 叠加在 N16R8 之上：
+原生 USB 口枚举为 boot 键盘，1.3 寸 SH1106（I²C，SDA=GPIO1，SCL=GPIO2，0x3C）
+显示局域网地址、BLE/LAN/HID 状态、运行时间，并与令牌二维码轮播。USB OTG 与
+USB Serial/JTAG 共用 GPIO19/20，因此 console 改到 UART0（GPIO43/44，板上的 UART 口）。
+
+```sh
+west build -p always -b esp32s3_devkitc/esp32s3/procpu linkr-bee -- \
+    -DEXTRA_CONF_FILE="boards/esp32s3_devkitc_esp32s3_procpu_n16r8.conf boards/esp32s3_devkitc_esp32s3_procpu_hidoled.conf" \
+    -DEXTRA_DTC_OVERLAY_FILE="boards/esp32s3_devkitc_esp32s3_procpu_n16r8.overlay boards/esp32s3_devkitc_esp32s3_procpu_hidoled.overlay"
+```
+
+| 命令 | 作用 |
+| --- | --- |
+| `@linkr hid?` | 查询 USB 键盘是否已被主机枚举（只读） |
+| `@linkr hid type <text>` | 按 US 布局逐字键入 ASCII 文本，`\n`/`\r` 为 Enter，`\t` 为 Tab |
+| `@linkr hid key <combo>` | 按一下组合键，如 `ctrl+alt+delete`、`shift+end`、`f5`、`enter` |
+
+Web 终端在能力位 bit 8 置位时显示「USB 键盘」切换：打开后终端按键改发上述命令，
+不再写入串口；断开连接时自动关闭。命令走加密 BLE 管理通道或局域网 `@control` 帧，
+写操作需要串口控制权。
+
+内存（2026-12-28 实测）：USB 设备栈 + DWC2 驱动 + 面板控制器约占 6 KB 内部 SRAM；
+该变体把 `BT_BUF_ACL_TX_COUNT` 降回 12、HTTP 线程栈降回 4096 后，内部堆余量 13,964 B，
+帧缓冲与二维码缓冲放在 PSRAM（`.ext_ram.bss`）。
+
 以下两个台架 overlay 可独立选用。将所需路径加入 `EXTRA_DTC_OVERLAY_FILE`，
 多个路径用分号分隔，并将整个参数值放在引号内。N16R8 还需在列表中保留其内存 overlay。
 

@@ -278,6 +278,16 @@ jobs:
             toolchain: xtensa-espressif_esp32_zephyr-elf
             flash_address: "0x1000"
             factory_reset: GPIO27 to GND via external jumper
+          - name: ESP32-S3 DevKitC N16R8 (USB HID keyboard + SH1106 OLED)
+            board: esp32s3_devkitc/esp32s3/procpu
+            slug: esp32s3-devkitc-n16r8-hid-oled
+            chip: esp32s3
+            toolchain: xtensa-espressif_esp32s3_zephyr-elf
+            flash_address: "0x0"
+            factory_reset: no factory-reset input on this board (BOOT/GPIO0 is the pairing key)
+            conf: boards/esp32s3_devkitc_esp32s3_procpu_n16r8.conf boards/esp32s3_devkitc_esp32s3_procpu_hidoled.conf
+            overlay: boards/esp32s3_devkitc_esp32s3_procpu_n16r8.overlay boards/esp32s3_devkitc_esp32s3_procpu_hidoled.overlay
+            expect_bridge_uart: "&uart1"
 
     steps:
       - name: Check out repository
@@ -329,11 +339,16 @@ jobs:
           # A variant fragment layers an extra conf/overlay on a stock board;
           # every other matrix entry builds the board as is.
           extra_args=()
+          fragment_list() {
+            local out=()
+            for file in $1; do out+=("${GITHUB_WORKSPACE}/app/${file}"); done
+            echo "${out[*]}"
+          }
           if [ -n "${{ matrix.conf }}" ]; then
-            extra_args+=("-DEXTRA_CONF_FILE=${GITHUB_WORKSPACE}/app/${{ matrix.conf }}")
+            extra_args+=("-DEXTRA_CONF_FILE=$(fragment_list "${{ matrix.conf }}")")
           fi
           if [ -n "${{ matrix.overlay }}" ]; then
-            extra_args+=("-DEXTRA_DTC_OVERLAY_FILE=${GITHUB_WORKSPACE}/app/${{ matrix.overlay }}")
+            extra_args+=("-DEXTRA_DTC_OVERLAY_FILE=$(fragment_list "${{ matrix.overlay }}")")
           fi
           west build -p always -b "${{ matrix.board }}" \
             -d "${GITHUB_WORKSPACE}/app/build" "${GITHUB_WORKSPACE}/app" \

@@ -140,6 +140,7 @@ const MGMT_CAP_WEBSOCKET = 1 << 2;
 const MGMT_CAP_DEVICE_ID = 1 << 3;
 const MGMT_CAP_ASYNC_EVENTS = 1 << 4;
 const MGMT_CAP_RELIABLE_UART = 1 << 5;
+const MGMT_CAP_USB_HID = 1 << 8;
 /* Bit 6 was "prefer NUS" for the historical ESP32-CAM board, which is no
  * longer produced: firmware never defines or sets it (src/ble_mgmt.h,
  * src/ble_mgmt.c) and docs/LINKR_BLE_API.zh-CN.md does not document it. The
@@ -255,6 +256,7 @@ const state = {
   reliableWriteSize: RELIABLE_UART_WRITE_START,
   deviceId: "",
   mgmtCapabilities: 0,
+  hidKeyboard: false,
   mgmtMaxPayload: 512,
   nextRequestId: 1,
   mgmtResponses: new ManagementResponseTracker(),
@@ -395,6 +397,7 @@ const elements = {
   saveButton: $("saveButton"),
   logViewSelect: $("logViewSelect"),
   eventLogBtn: $("eventLogBtn"),
+  hidKeyboardBtn: $("hidKeyboardBtn"),
   eventLogPanel: $("eventLogPanel"),
   eventLogResize: $("eventLogResize"),
   eventLogList: $("eventLogList"),
@@ -699,6 +702,9 @@ const I18N = {
     saveLog: "Save current view",
     logViewTitle: "Log view", logViewReading: "Reading", logViewRaw: "Raw",
     eventLog: "Event log", eventLogShort: "Log", eventLogClear: "Clear", eventLogClose: "Close",
+    hidKeyboard: "USB keyboard", hidKeyboardTitle: "Send keystrokes to the target computer over USB",
+    hidKeyboardOn: "Keys now go to the USB keyboard", hidKeyboardOff: "Keys go back to the serial port",
+    hidSendFailed: "USB keyboard send failed",
     eventLogHint: "Connection, reconnect and error messages — kept out of the serial terminal",
     eventLogEmpty: "No events yet. Connection, reconnect and error messages appear here instead of in the serial terminal.",
     eventLogResize: "Drag to resize the event log; double-click to reset",
@@ -1030,6 +1036,9 @@ const I18N = {
     saveLog: "保存当前视图",
     logViewTitle: "日志视图", logViewReading: "阅读", logViewRaw: "原始",
     eventLog: "事件日志", eventLogShort: "日志", eventLogClear: "清空", eventLogClose: "关闭",
+    hidKeyboard: "USB 键盘", hidKeyboardTitle: "把按键发送到目标电脑的 USB 键盘",
+    hidKeyboardOn: "按键现在发送到 USB 键盘", hidKeyboardOff: "按键恢复发送到串口",
+    hidSendFailed: "USB 键盘发送失败",
     eventLogHint: "连接、重连与错误信息都在这里，不写入串口终端",
     eventLogEmpty: "暂无事件。连接、重连与错误信息显示在这里，不再写入串口终端。",
     eventLogResize: "拖动调整事件日志高度，双击恢复默认",
@@ -2016,6 +2025,7 @@ function initTerminal() {
       .catch(() => {});
   }
   subscribeTerminalInput(state.term, onTerminalData);
+  state.term.attachCustomKeyEventHandler((event) => (state.hidKeyboard ? handleHidKeyEvent(event) : true));
   state.term.onResize(onTerminalResize);
   // xterm handles split OSC frames and keeps this private property off screen.
   // Other OSC 633 properties, including shell integration, remain untouched.
@@ -5102,6 +5112,7 @@ function setConnected(connected, { preserveJournal = false } = {}) {
   serialInputRevision++;
   serialInputPending = false;
   state.connected = connected;
+  syncHidKeyboardVisibility();
   if (connected) {
     state.board.slotNames = {};
     state.board.namesSupported = null;
@@ -5575,6 +5586,11 @@ function resetModifiers() {
 }
 
 function onTerminalData(data, { raw = false, userInput = true } = {}) {
+  if (state.hidKeyboard) {
+    /* Keys were already routed by handleHidKeyEvent; only pasted text lands here. */
+    if (userInput && data && !data.includes("\x1b")) hidType(data);
+    return;
+  }
   if (terminalReplay || !data || (!canSerialInput() && !(userInput && canAttemptUserInput()))) {
     return;
   }
@@ -5602,6 +5618,111 @@ function onTerminalData(data, { raw = false, userInput = true } = {}) {
   }
   writeText(payload).catch((error) => appendLine(`[error] ${error.message}`));
 }
+
+/* ---- USB HID keyboard passthrough -------------------------------------- */
+/* While on, keystrokes in the terminal become "@linkr hid ..." control
+ * commands instead of UART bytes: printable text is batched into
+ * "@linkr hid type", named keys and modifier combos into "@linkr hid key".
+ * xterm never sees the key (the custom handler returns false), so nothing
+ * reaches the serial port; pasted text still arrives through onData. */
+const HID_KEY_NAMES = {
+  Enter: "enter", Tab: "tab", Backspace: "backspace", Escape: "esc",
+  ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+  Home: "home", End: "end", PageUp: "pageup", PageDown: "pagedown",
+  Insert: "insert", Delete: "delete", " ": "space",
+};
+const HID_MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "CapsLock", "NumLock", "ScrollLock", "OS", "AltGraph", "Dead"]);
+const HID_TYPE_CHUNK = 96;
+let hidTypeBuffer = "";
+let hidFlushTimer = null;
+
+/* The toggle exists only on boards that advertise the USB keyboard
+ * capability, and keyboard injection never survives a disconnect. */
+function syncHidKeyboardVisibility() {
+  const supported = state.connected && hasManagementCapability(MGMT_CAP_USB_HID);
+  elements.hidKeyboardBtn.hidden = !supported;
+  if (!supported) setHidKeyboard(false, { silent: true });
+}
+
+function setHidKeyboard(on, { silent = false } = {}) {
+  const next = Boolean(on) && state.connected && hasManagementCapability(MGMT_CAP_USB_HID);
+  if (state.hidKeyboard === next) return;
+  state.hidKeyboard = next;
+  elements.hidKeyboardBtn.setAttribute("aria-pressed", String(next));
+  flushHidType();
+  if (!silent) {
+    const message = t(next ? "hidKeyboardOn" : "hidKeyboardOff");
+    appendLine(`[hid] ${message}`);
+    toast(message, "info");
+  }
+}
+
+function hidSend(command) {
+  if (state.mode === "ws") {
+    if (state.ws?.readyState === WebSocket.OPEN) state.ws.send(`@control ${command}`);
+    return Promise.resolve();
+  }
+  return sendControl(command, { quiet: true });
+}
+
+function hidSendFailed(error) {
+  const message = t("hidSendFailed");
+  toast(message, "error");
+  appendLine(`[error] ${message}${error?.message ? `: ${error.message}` : ""}`);
+}
+
+function flushHidType() {
+  clearTimeout(hidFlushTimer);
+  hidFlushTimer = null;
+  const text = hidTypeBuffer;
+  hidTypeBuffer = "";
+  if (!text) return;
+  hidSend(`@linkr hid type ${text}`).catch(hidSendFailed);
+}
+
+function hidType(text) {
+  /* The firmware types a US keyboard layout and skips the rest. */
+  hidTypeBuffer += text.replace(/[^\x20-\x7e\t\n]/g, "");
+  if (hidTypeBuffer.length >= HID_TYPE_CHUNK) {
+    flushHidType();
+  } else if (!hidFlushTimer) {
+    hidFlushTimer = setTimeout(flushHidType, 60);
+  }
+}
+
+function hidCombo(event) {
+  const mods = [];
+  if (event.ctrlKey) mods.push("ctrl");
+  if (event.altKey) mods.push("alt");
+  if (event.metaKey) mods.push("gui");
+  const named = HID_KEY_NAMES[event.key] ?? (/^F([1-9]|1[0-2])$/.test(event.key) ? event.key.toLowerCase() : null);
+  if (named) {
+    if (event.shiftKey) mods.push("shift");
+    return [...mods, named].join("+");
+  }
+  if (event.key.length === 1 && mods.length) {
+    return [...mods, event.key.toLowerCase()].join("+");
+  }
+  return null;
+}
+
+/* Custom xterm key handler: false keeps the key away from xterm and the UART. */
+function handleHidKeyEvent(event) {
+  if (event.type !== "keydown") return true;
+  if (event.isComposing) return true;
+  if (HID_MODIFIER_KEYS.has(event.key)) return false;
+  const combo = hidCombo(event);
+  if (combo) {
+    flushHidType();
+    hidSend(`@linkr hid key ${combo}`).catch(hidSendFailed);
+    return false;
+  }
+  if (event.key.length === 1) {
+    hidType(event.key);
+  }
+  return false;
+}
+
 
 async function sendControl(command, { returnResponse = false, quiet = false } = {}) {
   if (state.serialControl && !canSerialInput() && !isReadonlyManagementCommand(command)) {
@@ -6386,6 +6507,7 @@ async function connectOnce({ chooseDevice = false, reselectId = null, signal } =
       throw new Error("Invalid Linkr Management payload limit");
     }
     state.mgmtCapabilities = protocolValue.getUint32(4, true);
+    syncHidKeyboardVisibility();
     if (!hasManagementCapability(MGMT_CAP_DEVICE_ID)) {
       throw new Error("Device does not advertise Device ID support");
     }
@@ -7548,6 +7670,7 @@ function bind() {
       appendLine(`[error] ${error.message}`),
     );
   });
+  elements.hidKeyboardBtn.addEventListener("click", () => setHidKeyboard(!state.hidKeyboard));
   elements.autoscrollBtn.addEventListener("click", () => {
     setAutoScroll(!state.autoScroll, true);
   });

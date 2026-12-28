@@ -50,6 +50,8 @@
 #include "watchdog.h"
 #include "linkr_aux.h"
 #include "linkr_status_led.h"
+#include "linkr_hid.h"
+#include "linkr_display.h"
 
 LOG_MODULE_REGISTER(linkr_ble_bridge, LOG_LEVEL_INF);
 
@@ -1090,6 +1092,7 @@ static void connected(struct bt_conn *conn, uint8_t err)
 	}
 	ble_link_hold(conn);
 	linkr_status_led_ble(true);
+	linkr_display_set_ble(true);
 	linkr_mgmt_connected(conn);
 	advertise_schedule(K_MSEC(100));
 
@@ -1117,6 +1120,7 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 	(void)linkr_ble_peer_disconnected(conn);
 	ble_link_drop(conn);
 	linkr_status_led_ble(ble_link_count() > 0);
+	linkr_display_set_ble(ble_link_count() > 0);
 	k_mutex_lock(&conn_lock, K_FOREVER);
 	if (wifi_operation_conn == conn) {
 		bt_conn_unref(wifi_operation_conn);
@@ -1849,9 +1853,10 @@ static bool handle_control_command_complete(struct bt_conn *conn,
 		!strcmp(body, "w?") || !strcmp(body, "wifi?") ||
 		!strcmp(body, "d?") || !strcmp(body, "webdav?") ||
 		!strcmp(body, "s?") || !strcmp(body, "socket?") ||
-		!strcmp(body, "bonds?") || !strcmp(body, "bonds names?") ||
-		linkr_bond_is_readonly(body) ||
-		!strcmp(body, "target?") || linkr_aux_is_readonly(body);
+	    !strcmp(body, "bonds?") || !strcmp(body, "bonds names?") ||
+	    linkr_bond_is_readonly(body) ||
+	    linkr_hid_is_readonly(body) ||
+	    !strcmp(body, "target?") || linkr_aux_is_readonly(body);
 	/* `bonds name` only writes the caller's own bond; it needs no console
 	 * ownership. `bonds label <self>` is the same idea in the management
 	 * form; arbitrary addresses still go through the control gate. */
@@ -1888,6 +1893,12 @@ static bool handle_control_command_complete(struct bt_conn *conn,
 		return true;
 	}
 
+	char hid_response[96];
+	if (linkr_hid_command(body, hid_response, sizeof(hid_response))) {
+		(void)send_control_response(conn, "%s", hid_response);
+		return true;
+	}
+
 	if (!strcmp(body, "help") || !strcmp(body, "h")) {
 		// The core list and the board-I/O list are two commands: together
 		// they exceed the 512-byte management payload and the reply would be
@@ -1910,6 +1921,9 @@ static bool handle_control_command_complete(struct bt_conn *conn,
 #if IS_ENABLED(CONFIG_LINKR_BLE_BRIDGE_WS_BRIDGE)
 					    "@s?|@s on|@s off|"
 					    "@s token[=<32 hex>]|@s token off "
+#endif
+#if IS_ENABLED(CONFIG_LINKR_BLE_BRIDGE_USB_HID)
+					    "@linkr hid "
 #endif
 					    "(board I/O: @linkr aux)\r\n");
 		return true;
@@ -2894,6 +2908,15 @@ int main(void)
 	err = linkr_ws_init();
 	if (err) {
 		LOG_WRN("WS bridge init failed: %d (WS bridge disabled)", err);
+	}
+
+	err = linkr_hid_init();
+	if (err) {
+		LOG_WRN("USB HID keyboard init failed: %d (disabled)", err);
+	}
+	err = linkr_display_init();
+	if (err) {
+		LOG_WRN("Status display init failed: %d (disabled)", err);
 	}
 
 	advertise_schedule(K_NO_WAIT);
